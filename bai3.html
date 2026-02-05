@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Products Dashboard</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+
+<body class="p-4">
+
+<h3 class="mb-4">Products Dashboard</h3>
+
+<input type="text" id="searchInput" class="form-control mb-3" placeholder="Search by title...">
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <select id="pageSize" class="form-select w-auto">
+    <option value="5">5 / trang</option>
+    <option value="10" selected>10 / trang</option>
+    <option value="20">20 / trang</option>
+  </select>
+
+  <div>
+    <button class="btn btn-primary me-2" data-bs-toggle="modal" data-bs-target="#createModal">
+      ➕ Create
+    </button>
+    <button class="btn btn-success" onclick="exportCSV()">⬇ Export CSV</button>
+  </div>
+</div>
+
+<nav class="mb-3">
+  <ul class="pagination mb-0" id="pagination"></ul>
+</nav>
+
+<table class="table table-bordered table-hover align-middle">
+  <thead class="table-dark">
+    <tr>
+      <th>ID</th>
+      <th>Title <button class="btn btn-sm btn-light" onclick="sortBy('title')">⇅</button></th>
+      <th>Price <button class="btn btn-sm btn-light" onclick="sortBy('price')">⇅</button></th>
+      <th>Category</th>
+      <th>Image</th>
+    </tr>
+  </thead>
+  <tbody id="tableBody"></tbody>
+</table>
+
+<!-- ================= DETAIL MODAL ================= -->
+<div class="modal fade" id="productModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">Product Detail</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <input type="hidden" id="modalId">
+
+        <div class="mb-2">
+          <label>Title</label>
+          <input id="modalTitle" class="form-control">
+        </div>
+
+        <div class="mb-2">
+          <label>Price</label>
+          <input id="modalPrice" type="number" class="form-control">
+        </div>
+
+        <div class="mb-2">
+          <label>Description</label>
+          <textarea id="modalDescription" class="form-control"></textarea>
+        </div>
+
+        <img id="modalImage" width="150">
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-primary" onclick="updateProduct()">Save</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- ================= CREATE MODAL ================= -->
+<div class="modal fade" id="createModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+
+      <div class="modal-header">
+        <h5 class="modal-title">Create Product</h5>
+        <button class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="modal-body">
+        <input id="createTitle" class="form-control mb-2" placeholder="Title">
+        <input id="createPrice" type="number" class="form-control mb-2" placeholder="Price">
+        <textarea id="createDescription" class="form-control mb-2" placeholder="Description"></textarea>
+        <input id="createImage" class="form-control mb-2" placeholder="Image URL">
+        <input id="createCategory" type="number" class="form-control" placeholder="Category ID (1)">
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-success" onclick="createProduct()">Create</button>
+        <button class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+
+<script>
+let products=[], filteredProducts=[], currentPage=1, pageSize=10, sortDirection={}, modal;
+
+fetch("https://api.escuelajs.co/api/v1/products")
+  .then(res=>res.json())
+  .then(data=>{ products=data; filteredProducts=data; render(); });
+
+function render(){ renderTable(filteredProducts); renderPagination(filteredProducts); }
+
+function renderTable(data){
+  const start=(currentPage-1)*pageSize;
+  const page=data.slice(start,start+pageSize);
+  tableBody.innerHTML="";
+  page.forEach(p=>{
+    tableBody.innerHTML+=`
+      <tr onclick="openModal(${p.id})" title="${p.description}">
+        <td>${p.id}</td><td>${p.title}</td><td>$${p.price}</td>
+        <td>${p.category?.name}</td>
+        <td><img src="${p.images[0]}" width="60"></td>
+      </tr>`;
+  });
+}
+
+function renderPagination(data){
+  pagination.innerHTML="";
+  const total=Math.ceil(data.length/pageSize);
+  for(let i=1;i<=total;i++)
+    pagination.innerHTML+=`
+      <li class="page-item ${i===currentPage?'active':''}">
+        <button class="page-link" onclick="goPage(${i})">${i}</button>
+      </li>`;
+}
+
+function goPage(p){ currentPage=p; render(); }
+
+pageSize.onchange=e=>{ pageSize=+e.target.value; currentPage=1; render(); }
+searchInput.oninput=e=>{
+  filteredProducts=products.filter(p=>p.title.toLowerCase().includes(e.target.value.toLowerCase()));
+  currentPage=1; render();
+};
+
+function sortBy(f){
+  sortDirection[f]=!sortDirection[f];
+  filteredProducts.sort((a,b)=>sortDirection[f]?a[f]>b[f]:a[f]<b[f]);
+  render();
+}
+
+/* ===== DETAIL ===== */
+function openModal(id){
+  const p=products.find(x=>x.id===id);
+  modalId.value=p.id;
+  modalTitle.value=p.title;
+  modalPrice.value=p.price;
+  modalDescription.value=p.description;
+  modalImage.src=p.images[0];
+  modal=new bootstrap.Modal(productModal); modal.show();
+}
+
+function updateProduct(){
+  fetch(`https://api.escuelajs.co/api/v1/products/${modalId.value}`,{
+    method:"PUT",
+    headers:{ "Content-Type":"application/json"},
+    body:JSON.stringify({
+      title:modalTitle.value,
+      price:+modalPrice.value,
+      description:modalDescription.value
+    })
+  }).then(res=>res.json()).then(()=>{ modal.hide(); alert("Updated"); });
+}
+
+/* ===== CREATE ===== */
+function createProduct(){
+  fetch("https://api.escuelajs.co/api/v1/products",{
+    method:"POST",
+    headers:{ "Content-Type":"application/json"},
+    body:JSON.stringify({
+      title:createTitle.value,
+      price:+createPrice.value,
+      description:createDescription.value,
+      categoryId:+createCategory.value||1,
+      images:[createImage.value]
+    })
+  }).then(res=>res.json())
+   .then(p=>{
+     products.unshift(p);
+     filteredProducts=products;
+     bootstrap.Modal.getInstance(createModal).hide();
+     render();
+     alert("Created!");
+   });
+}
+
+/* ===== CSV ===== */
+function exportCSV(){
+  const start=(currentPage-1)*pageSize;
+  const page=filteredProducts.slice(start,start+pageSize);
+  let csv="ID,Title,Price,Category\n";
+  page.forEach(p=>csv+=`${p.id},"${p.title}",${p.price},"${p.category?.name||""}"\n`);
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([csv]));
+  a.download="products_view.csv";
+  a.click();
+}
+</script>
+
+</body>
+</html>
